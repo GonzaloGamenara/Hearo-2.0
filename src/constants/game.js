@@ -1,7 +1,7 @@
 // src/constants/game.js
 
 // Los segundos que se reproducen en cada intento (1s, 2s, 4s, 7s, 11s, 16s)
-export const ATTEMPT_DURATIONS = [0.5, 3, 5, 8, 10, 15]; 
+export const ATTEMPT_DURATIONS = [1, 2, 3, 4, 5, 6];
 
 export const MAX_ATTEMPTS = 6;
 
