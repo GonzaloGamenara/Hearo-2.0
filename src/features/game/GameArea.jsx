@@ -10,8 +10,6 @@ import { saveGameState, loadGameState } from '@utils/storage';
 
 export const GameArea = () => {
   const [dailySong, setDailySong] = useState(null); 
-  
-  // 1. INICIALIZAMOS LOS ESTADOS LEYENDO EL STORAGE
   const savedState = loadGameState();
   
   const [currentAttempt, setCurrentAttempt] = useState(savedState?.currentAttempt || 0); 
@@ -27,15 +25,8 @@ export const GameArea = () => {
   const { isPlaying, togglePlay } = useAudio(dailySong?.audioUrl || null, currentAllowedTime);
   const attemptsArray = Array.from({ length: MAX_ATTEMPTS });
 
-  // 2. EFECTO PARA GUARDAR LA PARTIDA CADA VEZ QUE ALGO CAMBIA
   useEffect(() => {
-    saveGameState({
-      currentAttempt,
-      guesses,
-      gameStatus,
-      finalPoints,
-      isScoreSubmitted
-    });
+    saveGameState({ currentAttempt, guesses, gameStatus, finalPoints, isScoreSubmitted });
   }, [currentAttempt, guesses, gameStatus, finalPoints, isScoreSubmitted]);
 
   useEffect(() => {
@@ -62,9 +53,8 @@ export const GameArea = () => {
 
   const handleGuess = (songOrSkip) => {
     if (gameStatus !== 'playing') return;
-
     const newGuesses = [...guesses, songOrSkip];
-    setGuesses(newGuesses); // Esto ahora dispara el useEffect que guarda en localStorage
+    setGuesses(newGuesses);
 
     if (songOrSkip && normalizeTitle(songOrSkip.title) === normalizeTitle(dailySong.title)) {
       setGameStatus('won');
@@ -82,96 +72,162 @@ export const GameArea = () => {
   const handleScoreSubmit = async (e) => {
     e.preventDefault();
     if (!username.trim()) return;
-
     const success = await submitScore(username, finalPoints);
-    if (success) {
-      setIsScoreSubmitted(true);
-    }
+    if (success) setIsScoreSubmitted(true);
   };
 
-  // Botón de debug. En un juego real esto se saca, pero nos sirve para probar.
   const handleResetGame = () => {
-    setCurrentAttempt(0);
-    setGuesses([]);
-    setGameStatus('playing');
-    setIsScoreSubmitted(false);
-    setFinalPoints(0);
-    localStorage.removeItem('enUnaNota_gameState'); // Limpiamos la memoria
+    setCurrentAttempt(0); setGuesses([]); setGameStatus('playing');
+    setIsScoreSubmitted(false); setFinalPoints(0);
+    localStorage.removeItem('enUnaNota_gameState'); 
   };
 
-  if (!dailySong) return <div style={{ textAlign: 'center', marginTop: '50px' }}>Cargando temazo...</div>;
+  // Pantalla de carga pulida
+  if (!dailySong) {
+    return (
+      <div className="min-h-screen bg-gray-950 flex flex-col items-center justify-center text-white">
+        <span className="text-5xl mb-4 animate-bounce">🎵</span>
+        <p className="text-gray-400 font-medium tracking-widest uppercase animate-pulse">Cargando temazo...</p>
+      </div>
+    );
+  }
 
   return (
-    <div style={{ maxWidth: '600px', margin: '0 auto', textAlign: 'center', paddingBottom: '50px' }}>
-      <h1>En Una Nota 🎵</h1>
+    <div className="w-full max-w-xl mx-auto pt-8 pb-20 px-4 flex flex-col min-h-[90vh] text-gray-100">
       
+      {/* HEADER */}
+      <header className="mb-8 text-center">
+        <h1 className="text-4xl md:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-green-400 to-emerald-600 mb-2 drop-shadow-lg">
+          En Una Nota 🎵
+        </h1>
+        <p className="text-gray-400 text-sm md:text-base">Adiviná el temazo argentino del día</p>
+      </header>
+
+      {/* PANTALLA FIN DE JUEGO & LEADERBOARD */}
       {gameStatus !== 'playing' && (
-        <div style={{ background: '#f9f9f9', padding: '20px', borderRadius: '10px', margin: '20px 0', border: '1px solid #ddd' }}>
-          {gameStatus === 'won' ? (
-            <h2 style={{ color: 'green' }}>¡Ganaste! Sumás {finalPoints} puntos. Era {dailySong.title}</h2>
-          ) : (
-            <h2 style={{ color: 'red' }}>Perdiste. Era {dailySong.title}</h2>
-          )}
+        <div className="bg-gray-800 border border-gray-700 rounded-2xl p-6 mb-8 shadow-2xl animate-fade-in">
+          <div className="text-center mb-6">
+            {gameStatus === 'won' ? (
+              <>
+                <h2 className="text-2xl md:text-3xl font-bold text-green-400 mb-2">¡La rompiste!</h2>
+                <p className="text-gray-300">Sumaste <span className="font-bold text-white">{finalPoints} puntos</span>. Era <strong>{dailySong.title}</strong></p>
+              </>
+            ) : (
+              <>
+                <h2 className="text-2xl md:text-3xl font-bold text-red-500 mb-2">¡Casi! Perdiste.</h2>
+                <p className="text-gray-300">El temazo de hoy era <strong>{dailySong.title}</strong></p>
+              </>
+            )}
+          </div>
 
           {!isScoreSubmitted ? (
-            <form onSubmit={handleScoreSubmit} style={{ margin: '20px 0' }}>
+            <form onSubmit={handleScoreSubmit} className="flex flex-col sm:flex-row gap-3 mb-6">
               <input 
                 type="text" 
-                placeholder="Tu Nombre/Apodo" 
+                placeholder="Tu Apodo para el ranking" 
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                style={{ padding: '10px', marginRight: '10px' }}
+                className="flex-1 bg-gray-900 border border-gray-600 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-green-500 transition-colors"
               />
-              <button type="submit" style={{ padding: '10px 20px', cursor: 'pointer' }}>Guardar Puntaje</button>
+              <button type="submit" className="bg-green-600 hover:bg-green-500 text-white font-bold py-3 px-6 rounded-lg transition-colors active:scale-95 shadow-md">
+                Guardar
+              </button>
             </form>
           ) : (
-            <p style={{ color: 'blue', fontWeight: 'bold' }}>¡Puntaje registrado!</p>
+            <div className="bg-green-900/30 border border-green-800 rounded-lg p-3 text-center mb-6 text-green-400 font-medium">
+              ¡Puntaje registrado en la tabla!
+            </div>
           )}
 
-          <h3>🏆 Tabla del Día</h3>
-          <ul style={{ listStyle: 'none', padding: 0, maxWidth: '300px', margin: '0 auto' }}>
-            {leaderboard.map((player, idx) => (
-              <li key={idx} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid #eee' }}>
-                <span>{idx + 1}. {player.username}</span>
-                <strong>{player.points} pts</strong>
-              </li>
-            ))}
-          </ul>
+          <div className="bg-gray-900 rounded-xl p-4 border border-gray-800">
+            <h3 className="text-center font-bold text-gray-400 mb-4 tracking-widest text-xs uppercase">🏆 Top 10 de Hoy</h3>
+            <ul className="space-y-2">
+              {leaderboard.length === 0 ? (
+                <li className="text-center text-gray-500 text-sm">Nadie jugó hoy todavía. ¡Sé el primero!</li>
+              ) : (
+                leaderboard.map((player, idx) => (
+                  <li key={idx} className="flex justify-between items-center bg-gray-800/80 p-3 rounded-lg border border-gray-700/50">
+                    <span className="font-medium text-gray-200 flex items-center gap-2">
+                      <span className={`text-sm w-5 text-center ${idx === 0 ? 'text-yellow-400' : idx === 1 ? 'text-gray-300' : idx === 2 ? 'text-amber-600' : 'text-gray-500'}`}>
+                        #{idx + 1}
+                      </span> 
+                      {player.username}
+                    </span>
+                    <span className="font-bold text-green-400">{player.points} pts</span>
+                  </li>
+                ))
+              )}
+            </ul>
+          </div>
         </div>
       )}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', margin: '20px 0' }}>
+      {/* CAJITAS DE INTENTOS */}
+      <div className="flex flex-col gap-2 mb-8">
         {attemptsArray.map((_, index) => {
           const guess = guesses[index];
           const isWinningGuess = guess && normalizeTitle(guess.title) === normalizeTitle(dailySong.title);
+          
+          let boxClasses = "w-full border rounded-lg p-3 sm:p-4 text-left transition-all duration-300 flex items-center min-h-[56px] md:min-h-[64px]";
+          
+          if (index === currentAttempt && gameStatus === 'playing') {
+            boxClasses += " border-gray-400 bg-gray-800 shadow-inner ring-1 ring-gray-400"; // Intento actual
+          } else if (isWinningGuess) {
+            boxClasses += " border-green-500 bg-green-900/20"; // Ganador
+          } else if (guess !== undefined) {
+            boxClasses += " border-gray-700 bg-gray-800/50 text-gray-400"; // Ya jugado
+          } else {
+            boxClasses += " border-gray-800 bg-transparent text-gray-600 border-dashed"; // Futuros
+          }
+
           return (
-            <div key={index} style={{ border: `1px solid ${isWinningGuess ? '#4CAF50' : '#ccc'}`, padding: '10px', backgroundColor: index === currentAttempt ? '#f0f0f0' : 'transparent', textAlign: 'left' }}>
-              {guess === null ? "⏭️ Salteado" : guess ? `${isWinningGuess ? '✅' : '❌'} ${guess.title} - ${guess.artist}` : `Intento ${index + 1} (${ATTEMPT_DURATIONS[index]}s)`}
+            <div key={index} className={boxClasses}>
+              <span className="truncate w-full text-sm sm:text-base font-medium">
+                {guess === null ? "⏭️ Salteado" : 
+                 guess ? `${isWinningGuess ? '✅' : '❌'} ${guess.title} - ${guess.artist}` : 
+                 `Intento ${index + 1} (${ATTEMPT_DURATIONS[index]}s)`}
+              </span>
             </div>
           );
         })}
       </div>
 
-      <div style={{ margin: '30px 0' }}>
-        <button onClick={togglePlay} style={{ padding: '15px 30px', fontSize: '1.2rem', cursor: 'pointer', backgroundColor: isPlaying ? '#ff4444' : '#4CAF50', color: 'white', border: 'none', borderRadius: '8px' }}>
-          {isPlaying ? '⏹️ PAUSA' : '▶️ PLAY'}
+      {/* CONTROLES DE JUEGO */}
+      <div className="mt-auto space-y-4">
+        
+        {/* REPRODUCTOR */}
+        <button 
+          onClick={togglePlay} 
+          className={`w-full py-4 md:py-5 text-xl font-bold rounded-xl transition-all active:scale-95 shadow-lg flex justify-center items-center gap-3
+            ${isPlaying 
+              ? 'bg-red-500 hover:bg-red-600 text-white shadow-red-500/20' 
+              : 'bg-green-600 hover:bg-green-500 text-white shadow-green-600/20'}`}
+        >
+          {isPlaying ? '⏹️ PAUSAR AUDIO' : '▶️ REPRODUCIR'}
         </button>
-      </div>
 
-      {gameStatus === 'playing' ? (
-        <>
-          <SearchBar onGuess={handleGuess} />
-          <div style={{ marginTop: '20px' }}>
-            <button onClick={() => handleGuess(null)} style={{ padding: '10px 20px', cursor: 'pointer' }}>No sé, saltear intento</button>
+        {/* BUSCADOR */}
+        {gameStatus === 'playing' ? (
+          <div className="flex flex-col gap-3 pt-4">
+            {/* El SearchBar todavía necesita sus propias clases de Tailwind */}
+            <SearchBar onGuess={handleGuess} />
+            
+            <button 
+              onClick={() => handleGuess(null)} 
+              className="w-full text-gray-400 font-medium py-3 hover:text-white transition-colors text-sm uppercase tracking-wide"
+            >
+              No la sé, saltear intento
+            </button>
           </div>
-        </>
-      ) : (
-        <div style={{ marginTop: '30px' }}>
-          <button onClick={handleResetGame} style={{ padding: '10px 20px', cursor: 'pointer', backgroundColor: '#333', color: 'white', border: 'none', borderRadius: '5px' }}>
-            🔄 Volver a jugar (Modo Prueba)
+        ) : (
+          <button 
+            onClick={handleResetGame} 
+            className="w-full bg-gray-800 border border-gray-700 hover:bg-gray-700 text-gray-300 font-medium py-4 rounded-xl transition-colors mt-6 flex items-center justify-center gap-2"
+          >
+            🔄 Reset (Modo Prueba)
           </button>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 };
